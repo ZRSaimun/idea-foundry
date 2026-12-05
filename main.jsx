@@ -12,6 +12,8 @@ function App() {
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState('');
   const recognition = useRef(null);
+  const voiceBase = useRef('');
+  const finalVoice = useRef('');
 
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(captures)), [captures]);
 
@@ -26,18 +28,26 @@ function App() {
 
   const toggleVoice = () => {
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Speech) { setNotice('Voice capture needs Chrome or Safari.'); return; }
+    if (!Speech) { setNotice('Live transcription is not supported by this phone browser. Try Chrome on Android, or use text capture.'); return; }
     if (listening) { recognition.current?.stop(); return; }
     const r = new Speech();
     r.lang = language;
     r.continuous = true;
     r.interimResults = true;
+    voiceBase.current = text.trim();
+    finalVoice.current = '';
     r.onresult = event => {
-      let phrase = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) phrase += event.results[i][0].transcript;
-      setText(current => (current + ' ' + phrase).trim());
+      let finalText = '';
+      let interimText = '';
+      for (let i = 0; i < event.results.length; i++) {
+        const phrase = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalText += phrase;
+        else interimText += phrase;
+      }
+      finalVoice.current = finalText.trim();
+      setText([voiceBase.current, finalText, interimText].filter(Boolean).join(' ').trim());
     };
-    r.onend = () => { setListening(false); recognition.current = null; };
+    r.onend = () => { setText([voiceBase.current, finalVoice.current].filter(Boolean).join(' ').trim()); setListening(false); recognition.current = null; };
     r.onerror = () => { setListening(false); setNotice('Microphone access was unavailable.'); };
     recognition.current = r;
     r.start();
